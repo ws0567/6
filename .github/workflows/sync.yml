@@ -1,0 +1,29 @@
+name: Sync HKJC
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 13 * * *"
+    - cron: "10 * * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node sync.mjs
+      - name: Commit if changed
+        run: |
+          if [ -n "$(git status --porcelain hkjc-latest.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@https://github.com"
+            git add hkjc-latest.json
+            git commit -m "chore: update hkjc draw"
+            git push
+          fi
