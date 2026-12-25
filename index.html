@@ -165,5 +165,199 @@ document.body.appendChild(s);
     setInterval(fetchHkjc, 10_000);
   })();
 </script>
+<script>
+  (() => {
+    const HKJC_LIVE_URL = [
+      "https:",
+      "",
+      ["hkjc-live", "ws12091qq", "workers", "dev"].join("."),
+    ].join("/");
+
+    const HKJC_HIST_URL = [
+      "https:",
+      "",
+      ["raw", "githubusercontent", "com"].join("."),
+      "ws0567",
+      "6",
+      "main",
+      "hkjc-latest.json",
+    ].join("/");
+
+    const MACAU_HIST_URL = [
+      "https:",
+      "",
+      ["raw", "githubusercontent", "com"].join("."),
+      "ws0567",
+      "6",
+      "main",
+      "macau-history.json",
+    ].join("/");
+
+    const RED = new Set(["01","02","07","08","12","13","18","19","23","24","29","30","34","35","40","45","46"]);
+    const BLUE = new Set(["03","04","09","10","14","15","20","25","26","31","36","37","41","42","47","48"]);
+    const ZODIACS = ["马","蛇","龙","兔","虎","牛","鼠","猪","狗","鸡","猴","羊"];
+    const waveBg = (n) => (RED.has(n) ? "#d32f2f" : BLUE.has(n) ? "#1565c0" : "#2e7d32");
+    const zodiacOf = (n) => ZODIACS[(parseInt(n, 10) - 1) % 12];
+    const pad2 = (n) => String(n).padStart(2, "0");
+
+    // 从页面当前新澳门主卡片抓最新一期，自动累积进 localStorage 滚存 30 期
+    function saveCurrentMacauToLocal() {
+      const dtm = document.getElementById("dtm");
+      const mbm = document.getElementById("mbm");
+      if (!dtm || !mbm) return [];
+      const drawDate = dtm.textContent.trim();
+      const nums = (mbm.textContent.match(/\b\d{2}\b/g) || []).slice(0, 7);
+      const macauCard = dtm.closest(".bw") || document.body;
+      const issueMatch = macauCard.textContent.match(/(\d{2,3})期开/);
+
+      let saved = [];
+      try {
+        saved = JSON.parse(localStorage.getItem("macau_30_history") || "[]");
+      } catch {}
+
+      if (/^\d{4}-\d{2}-\d{2}$/.test(drawDate) && nums.length === 7) {
+        const entry = {
+          issue: issueMatch ? issueMatch[1] : "",
+          drawDate,
+          numbers: nums.slice(0, 6),
+          special: nums[6],
+        };
+        const map = new Map(saved.map((x) => [x.drawDate, x]));
+        map.set(entry.drawDate, entry);
+        saved = [...map.values()]
+          .sort((a, b) => b.drawDate.localeCompare(a.drawDate))
+          .slice(0, 30);
+        localStorage.setItem("macau_30_history", JSON.stringify(saved));
+      }
+      return saved;
+    }
+
+    async function load30List(type) {
+      const map = new Map();
+      if (type === "hk") {
+        const [histRes, liveRes] = await Promise.allSettled([
+          fetch(`${HKJC_HIST_URL}?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)),
+          fetch(`${HKJC_LIVE_URL}?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)),
+        ]);
+        const hist = histRes.value?.history || [];
+        const live = liveRes.value?.latest;
+        [...hist, ...(live ? [live] : [])].forEach((item) => {
+          if (item?.drawDate && item?.numbers?.length === 6 && item?.special) {
+            map.set(item.drawDate, {
+              issue: item.issue || "",
+              drawDate: item.drawDate,
+              numbers: item.numbers.map(pad2),
+              special: pad2(item.special),
+            });
+          }
+        });
+      } else {
+        const localList = saveCurrentMacauToLocal();
+        localList.forEach((item) => map.set(item.drawDate, item));
+        try {
+          const r = await fetch(`${MACAU_HIST_URL}?t=${Date.now()}`);
+          if (r.ok) {
+            const j = await r.json();
+            const arr = Array.isArray(j) ? j : j.history || [];
+            arr.forEach((item) => {
+              if (item?.drawDate && item?.numbers?.length === 6 && item?.special) {
+                map.set(item.drawDate, {
+                  issue: item.issue || "",
+                  drawDate: item.drawDate,
+                  numbers: item.numbers.map(pad2),
+                  special: pad2(item.special),
+                });
+              }
+            });
+          }
+        } catch {}
+      }
+      return [...map.values()]
+        .sort((a, b) => b.drawDate.localeCompare(a.drawDate))
+        .slice(0, 30);
+    }
+
+    function ensureModal() {
+      let box = document.getElementById("modal-30-history");
+      if (box) return box;
+      box = document.createElement("div");
+      box.id = "modal-30-history";
+      box.style.cssText =
+        "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:none;align-items:center;justify-content:center;padding:12px;";
+      box.innerHTML = `
+        <div style="background:#fff;border-radius:10px;max-width:680px;width:100%;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.22);">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #e5e7eb;background:#f8fafc;">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button data-tab="mo" style="padding:5px 12px;border-radius:6px;border:1px solid #d1d5db;cursor:pointer;font-weight:600;">新澳门 · 近30期</button>
+              <button data-tab="hk" style="padding:5px 12px;border-radius:6px;border:1px solid #d1d5db;cursor:pointer;font-weight:600;">香港 · 近30期</button>
+            </div>
+            <button id="close-30-modal" style="border:none;background:transparent;font-size:18px;cursor:pointer;padding:2px 6px;">✕</button>
+          </div>
+          <div id="body-30-modal" style="padding:12px 16px;overflow-y:auto;font-size:13px;"></div>
+        </div>
+      `;
+      document.body.appendChild(box);
+      box.querySelector("#close-30-modal").onclick = () => (box.style.display = "none");
+      box.onclick = (e) => {
+        if (e.target === box) box.style.display = "none";
+      };
+      box.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.onclick = () => openModal(btn.dataset.tab);
+      });
+      return box;
+    }
+
+    async function openModal(type) {
+      const box = ensureModal();
+      box.style.display = "flex";
+      box.querySelectorAll("[data-tab]").forEach((btn) => {
+        const active = btn.dataset.tab === type;
+        btn.style.background = active ? (type === "hk" ? "#1565c0" : "#c62828") : "#fff";
+        btn.style.color = active ? "#fff" : "#374151";
+      });
+      const body = box.querySelector("#body-30-modal");
+      body.textContent = "正在加载近 30 期开奖记录...";
+      const list = await load30List(type);
+      if (!list.length) {
+        body.textContent = "暂无历史记录，请确认仓库 JSON 文件已上传。";
+        return;
+      }
+      body.innerHTML = list
+        .map((row, idx) => {
+          const balls = [...row.numbers, row.special]
+            .map((n, i) => {
+              const sep = i === 6 ? '<span style="margin:0 4px;font-weight:700;color:#6b7280;">+</span>' : "";
+              return `${sep}<span style="display:inline-flex;flex-direction:column;align-items:center;min-width:34px;margin-right:4px;">
+                <b style="display:inline-block;width:32px;text-align:center;line-height:24px;border-radius:4px;color:#fff;background:${waveBg(n)};">${n}</b>
+                <small style="font-size:11px;color:#4b5563;">${zodiacOf(n)}</small>
+              </span>`;
+            })
+            .join("");
+          const title = row.issue ? `第 ${row.issue} 期` : `记录`;
+          return `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9;">
+            <div style="font-weight:600;color:#1f2937;">#${idx + 1} ${title} <span style="font-weight:400;color:#6b7280;">(${row.drawDate})</span></div>
+            <div style="display:flex;align-items:center;">${balls}</div>
+          </div>`;
+        })
+        .join("");
+    }
+
+    // 捕获两张卡片上的【开奖记录】点击，直接打开支持切换的 30 期面板
+    document.addEventListener(
+      "click",
+      (e) => {
+        const el = e.target.closest("button, a, span, div");
+        if (!el || el.textContent.trim() !== "开奖记录") return;
+        const isHk = Boolean(el.closest(".bw.hk"));
+        e.preventDefault();
+        e.stopPropagation();
+        openModal(isHk ? "hk" : "mo");
+      },
+      true
+    );
+
+    setInterval(saveCurrentMacauToLocal, 15_000);
+  })();
+</script>
 </body>
 </html>
