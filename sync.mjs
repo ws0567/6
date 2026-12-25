@@ -104,7 +104,7 @@ async function syncHk() {
     ? JSON.parse(fs.readFileSync(HK_FILE, "utf8"))
     : {};
   const scraped = [];
-  for (const page of) {
+    for (let page = 1; page <= 2; page++) {
     try {
       const url = page === 1 ? HK_LIST_URL : `${HK_LIST_URL}?indexpage=${page}`;
       scraped.push(...parseHkDrawList(await fetchHtml(url, HK_LATEST_URL)));
