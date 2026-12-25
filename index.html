@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>新澳门 & 香港六合彩实时看板</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",Arial,sans-serif;background:#f0f2f5;color:#222;padding:10px}
+.box{max-width:640px;margin:0 auto}
+.top{background:#083b40;color:#fff;padding:9px 12px;border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.top h1{font-size:15px;color:#ffeb3b}
+.top select,.stog{font-size:12px;background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.25);padding:3px 8px;border-radius:4px;cursor:pointer}
+.top option{color:#222}
+.stog.on{background:#ffeb3b;color:#b71c1c;font-weight:700;border-color:#eab308}
+.bw{background:#fff;border:2px solid #d93025;border-radius:8px;padding:7px 6px;margin-bottom:8px}
+.bw.hk{border-color:#1565c0}
+.bh{display:flex;justify-content:space-between;align-items:center;padding:0 2px 5px;font-size:12px}
+.bt{font-weight:700;color:#b71c1c;display:flex;align-items:center;gap:6px}
+.bw.hk .bt{color:#1565c0}
+.tag{font-size:10px;background:#ffebee;color:#c62828;padding:1px 5px;border-radius:3px}
+.bw.hk .tag{background:#e3f2fd;color:#1565c0}
+.rev{font-size:11px;background:#fff3cd;color:#856404;border:1px solid #ffeeba;padding:1px 6px;border-radius:3px;cursor:pointer;display:none}
+.rev.show{display:inline-block}
+.grid{display:grid;grid-template-columns:1.48fr repeat(6,1fr) .76fr 1fr;gap:3px;text-align:center}
+.pbox{display:flex;flex-direction:column;justify-content:center;align-items:center;background:#f8f9fa;border:1px solid #e0e0e0;border-radius:4px;padding:4px 2px}
+.pnum{font-size:13px;font-weight:700}
+.pbg{margin-top:3px;font-size:11px;font-weight:700;color:#b71c1c;background:#ffeb3b;border:1px solid #eab308;padding:2px 5px;border-radius:3px;cursor:pointer;user-select:none}
+.pbg.on{background:#d93025;color:#fff;border-color:#b71c1c}
+.bw.hk .pbg.on{background:#1565c0;color:#fff;border-color:#0d47a1}
+.ball{position:relative;display:flex;flex-direction:column;border:1px solid #dcdcdc;border-radius:4px;overflow:hidden}
+.ball.dim{opacity:.25}.ball.hi{box-shadow:0 0 0 2px #ff9800}
+.bnum{font-size:15px;font-weight:700;color:#fff;padding:5px 0;line-height:1.1}
+.red{background:#d91e18}.blue{background:#1565c0}.green{background:#1b8a3b}
+.bzod{font-size:12px;font-weight:600;background:#fff;padding:4px 0}
+.cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;z-index:5;transition:opacity .25s}
+.cv.done{opacity:0;pointer-events:none}
+.rbtn{display:flex;flex-direction:column;justify-content:center;align-items:center;background:#ffeb3b;border:1px solid #eab308;border-radius:4px;color:#c62828;font-size:12px;font-weight:700;cursor:pointer;user-select:none}
+.bar{background:#fff;border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #d9d9d9;background:#fafafa;font-size:12px;padding:3px 9px;border-radius:14px;cursor:pointer;margin-right:4px}
+.chip.on{background:#0d5c63;color:#fff;border-color:#0d5c63}
+.hist{background:#fff;border-radius:8px;padding:12px;display:none}.hist.show{display:block}
+.hhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #eee;font-size:14px;font-weight:700;color:#0b4f56}
+.cbtn{font-size:12px;color:#666;background:#f0f2f5;border:none;padding:4px 10px;border-radius:4px;cursor:pointer}
+.item{padding:9px 6px;border-bottom:1px solid #f0f0f0;cursor:pointer;border-radius:6px}.item.sel{background:#fff9db}
+.meta{display:flex;justify-content:space-between;font-size:12px;color:#666;margin-bottom:5px}
+.hb{display:grid;grid-template-columns:repeat(6,1fr) 20px 1fr;gap:4px;align-items:center;text-align:center}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="top">
+    <h1>六合彩实时看板</h1>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="stog" id="sb">刮区：关</button>
+      <select id="yr"><option value="2026" selected>2026 马年</option><option value="2025">2025 蛇年</option><option value="2027">2027 羊年</option></select>
+    </div>
+  </div>
+  <div class="bw"><div class="bh"><div class="bt"><span>新澳门六合彩</span><span class="tag" id="stm">最新一期</span><button class="rev" id="revm">一键全刮</button></div><span style="color:#666;font-size:11px" id="dtm">2026-12-21</span></div><div class="grid" id="mbm"></div></div>
+  <div class="bw hk"><div class="bh"><div class="bt"><span>香港六合彩 (HKJC)</span><span class="tag" id="sth">最新一期</span><button class="rev" id="revh">一键全刮</button></div><span style="color:#666;font-size:11px" id="dth">2026-12-19</span></div><div class="grid" id="mbh"></div></div>
+  <div class="bar"><div id="wf"><button class="chip on" data-w="all">全部波色</button><button class="chip" data-w="red">红波</button><button class="chip" data-w="blue">蓝波</button><button class="chip" data-w="green">绿波</button></div><span style="font-size:11px;color:#888" id="ht">点击上方【开奖记录】查看近30期</span></div>
+  <div class="hist" id="hs"><div class="hhd"><span id="htl">近30期开奖记录</span><button class="cbtn" id="ch">收起 ✕</button></div><div id="hl"></div></div>
+</div>
+<script>
+const s=document.createElement("script");
+s.src="https://steep-moon-ab79.ws12091qq."+"workers.dev/app.js?v="+Date.now();
+document.body.appendChild(s);
+</script>
+<script>
+  (() => {
+   const HKJC_JSON_URL = [
+    "https:",
+    "",
+    ["hkjc-live", "ws12091qq", "workers", "dev"].join("."),
+  ].join("/");
+
+
+
+    const RED_BALLS = new Set([
+      "01","02","07","08","12","13","18","19","23",
+      "24","29","30","34","35","40","45","46"
+    ]);
+    const BLUE_BALLS = new Set([
+      "03","04","09","10","14","15","20","25","26",
+      "31","36","37","41","42","47","48"
+    ]);
+    const ZODIACS_2026 = [
+      "马","蛇","龙","兔","虎","牛","鼠","猪","狗","鸡","猴","羊"
+    ];
+
+    const getWaveColor = (n) =>
+      RED_BALLS.has(n) ? "#d32f2f" : BLUE_BALLS.has(n) ? "#1565c0" : "#2e7d32";
+    const getZodiac2026 = (n) => ZODIACS_2026[(parseInt(n, 10) - 1) % 12];
+
+    let cachedLatest = null;
+    let applying = false;
+
+    function applyHkjc() {
+      if (!cachedLatest || applying) return;
+      const mbh = document.getElementById("mbh");
+      if (!mbh || !mbh.textContent.trim()) return;
+
+      applying = true;
+      try {
+        const dth = document.getElementById("dth");
+        if (dth && dth.textContent !== cachedLatest.drawDate) {
+          dth.textContent = cachedLatest.drawDate;
+        }
+
+        const allNums = [...cachedLatest.numbers, cachedLatest.special];
+        const walker = document.createTreeWalker(mbh, NodeFilter.SHOW_TEXT);
+        const numNodes = [];
+        const zodiacNodes = [];
+
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const txt = node.nodeValue.trim();
+          if (/^\d{2}$/.test(txt)) numNodes.push(node);
+          else if (/^[鼠牛虎兔龙蛇马羊猴鸡狗猪]$/.test(txt)) zodiacNodes.push(node);
+        }
+
+        allNums.forEach((num, idx) => {
+          if (numNodes[idx]) {
+            numNodes[idx].nodeValue = numNodes[idx].nodeValue.replace(/\d{2}/, num);
+            const box = numNodes[idx].parentElement;
+            if (box) box.style.backgroundColor = getWaveColor(num);
+          }
+          if (zodiacNodes[idx]) {
+            zodiacNodes[idx].nodeValue = zodiacNodes[idx].nodeValue.replace(
+              /[鼠牛虎兔龙蛇马羊猴鸡狗猪]/,
+              getZodiac2026(num)
+            );
+          }
+        });
+      } finally {
+        setTimeout(() => {
+          applying = false;
+        }, 50);
+      }
+    }
+
+    async function fetchHkjc() {
+      try {
+        const res = await fetch(`${HKJC_JSON_URL}?t=${Date.now()}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.latest?.numbers?.length === 6 && data.latest.special) {
+          cachedLatest = data.latest;
+          applyHkjc();
+        }
+      } catch (err) {
+        console.error("香港六合彩同步失败:", err);
+      }
+    }
+
+    const mbhEl = document.getElementById("mbh");
+    if (mbhEl) {
+      new MutationObserver(() => applyHkjc()).observe(mbhEl, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+    fetchHkjc();
+    setInterval(fetchHkjc, 10_000);
+  })();
+</script>
+</body>
+</html>
