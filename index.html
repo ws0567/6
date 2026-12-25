@@ -359,5 +359,136 @@ document.body.appendChild(s);
     setInterval(saveCurrentMacauToLocal, 15_000);
   })();
 </script>
+<script>
+  (() => {
+    const HK_KEY = "hkjc_issue_map_v1";
+    const MO_KEY = "macau_issue_map_v1";
+
+    const HK_PRESET = {
+      "2026-12-17": "26/133",
+      "2026-12-19": "26/134",
+      "2026-12-22": "26/135",
+      "2026-12-24": "26/136",
+    };
+
+    const MO_PRESET = {
+      "2026-12-25": "358",
+    };
+
+    function readMap(key, preset) {
+      try {
+        return { ...preset, ...JSON.parse(localStorage.getItem(key) || "{}") };
+      } catch {
+        return { ...preset };
+      }
+    }
+
+    function writeMap(key, map) {
+      try {
+        localStorage.setItem(key, JSON.stringify(map));
+      } catch {}
+    }
+
+    // 香港期号：格式 YY/NNN，如 26/136 -> 26/137，跨年 -> 27/001
+    function resolveHkIssue(drawDate) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) return "";
+      const map = readMap(HK_KEY, HK_PRESET);
+      if (map[drawDate]) return map[drawDate];
+      if (drawDate < "2026-12-24") return "";
+
+      const prev = Object.keys(map).filter((d) => d < drawDate).sort();
+      const baseDate = prev.length ? prev[prev.length - 1] : "2026-12-24";
+      const m = (map[baseDate] || "26/136").match(/^(\d{2})\/(\d+)$/);
+      if (!m) return "";
+
+      const curYY = drawDate.slice(2, 4);
+      const next =
+        curYY !== m[1]
+          ? `${curYY}/001`
+          : `${curYY}/${String(parseInt(m[2], 10) + 1).padStart(3, "0")}`;
+
+      map[drawDate] = next;
+      writeMap(HK_KEY, map);
+      return next;
+    }
+
+    // 新澳门期号：格式 NNN，如 358 -> 359，跨年 -> 001（若接口已返回新期号则直接记录）
+    function resolveMoIssue(drawDate, rawIssue) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate)) return rawIssue || "";
+      const map = readMap(MO_KEY, MO_PRESET);
+
+      if (rawIssue && /^\d{1,3}$/.test(rawIssue) && map[drawDate] !== rawIssue) {
+        const prev = Object.keys(map).filter((d) => d < drawDate).sort();
+        const prevNo = prev.length ? parseInt(map[prev[prev.length - 1]], 10) : 0;
+        const curNo = parseInt(rawIssue, 10);
+        // 只有原接口真的更新了期号（不是卡在旧期号）才采信原值
+        if (curNo > prevNo || drawDate.slice(0, 4) > (prev[prev.length - 1] || "").slice(0, 4)) {
+          map[drawDate] = String(curNo).padStart(3, "0");
+          writeMap(MO_KEY, map);
+          return map[drawDate];
+        }
+      }
+
+      if (map[drawDate]) return map[drawDate];
+      if (drawDate < "2026-12-25") return rawIssue || "";
+
+      const prev = Object.keys(map).filter((d) => d < drawDate).sort();
+      const baseDate = prev.length ? prev[prev.length - 1] : "2026-12-25";
+      const baseNo = parseInt(map[baseDate] || "358", 10);
+      const next =
+        drawDate.slice(0, 4) !== baseDate.slice(0, 4)
+          ? "001"
+          : String(baseNo + 1).padStart(3, "0");
+
+      map[drawDate] = next;
+      writeMap(MO_KEY, map);
+      return next;
+    }
+
+    window.resolveHkIssue = resolveHkIssue;
+    window.resolveMoIssue = resolveMoIssue;
+
+    setInterval(() => {
+      // 1. 同步香港主卡片期号
+      const dth = document.getElementById("dth");
+      if (dth) {
+        const hkIssue = resolveHkIssue(dth.textContent.trim());
+        const hkCard = dth.closest(".bw") || dth.parentElement?.parentElement?.parentElement;
+        if (hkIssue && hkCard && !hkCard.textContent.includes("新澳门")) {
+          const w = document.createTreeWalker(hkCard, NodeFilter.SHOW_TEXT);
+          while (w.nextNode()) {
+            const v = w.currentNode.nodeValue;
+            if (/\d{2}\/\d{2,3}/.test(v)) {
+              const nv = v.replace(/\d{2}\/\d{2,3}/, hkIssue);
+              if (nv !== v) w.currentNode.nodeValue = nv;
+            }
+          }
+        }
+      }
+
+      // 2. 同步新澳门主卡片期号
+      const dtm = document.getElementById("dtm");
+      if (dtm) {
+        const moDate = dtm.textContent.trim();
+        const moCard = dtm.closest(".bw") || dtm.parentElement?.parentElement?.parentElement;
+        if (moCard && !moCard.textContent.includes("香港")) {
+          const m = moCard.textContent.match(/(\d{1,3})期开/);
+          const moIssue = resolveMoIssue(moDate, m ? m[1] : "");
+          if (moIssue) {
+            const w = document.createTreeWalker(moCard, NodeFilter.SHOW_TEXT);
+            while (w.nextNode()) {
+              const v = w.currentNode.nodeValue;
+              if (/\d{1,3}期开/.test(v)) {
+                const nv = v.replace(/\d{1,3}期开/, `${moIssue}期开`);
+                if (nv !== v) w.currentNode.nodeValue = nv;
+              }
+            }
+          }
+        }
+      }
+    }, 500);
+  })();
+</script>
+
 </body>
 </html>
