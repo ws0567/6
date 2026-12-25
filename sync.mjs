@@ -74,18 +74,24 @@ function parseHkDrawList(html) {
 function parseMacauPost(html) {
   const text = stripTags(html);
   const items = [];
-  // 匹配：期號第2026355 期 開獎時間2026-12-16 21:32:00 中獎號碼 05虎 12羊 21狗 20豬 42牛 01馬 06牛
-  const re =
-    /期號第\s*\d{4}(\d{3})\s*期\s*開獎時間\s*(\d{4}-\d{2}-\d{2})\s+\d{2}:\d{2}:\d{2}\s*中獎號碼\s*(\d{2})\D+\s+(\d{2})\D+\s+(\d{2})\D+\s+(\d{2})\D+\s+(\d{2})\D+\s+(\d{2})\D+\s+(\d{2})/g;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    const nums = m.slice(3, 10).map((x) => parseInt(x, 10));
-    if (nums.every((n) => n >= 1 && n <= 49)) {
+  const blocks = text.split(/期號第\s*/).slice(1);
+
+  for (const block of blocks) {
+    const issueMatch = block.match(/^\d{4}(\d{3})\s*期/);
+    const dateMatch = block.match(/開獎時間\s*(\d{4}-\d{2}-\d{2})/);
+    const numsMatch = block.match(/中獎號碼([\s\S]{0,120})/);
+    if (!issueMatch || !dateMatch || !numsMatch) continue;
+
+    const rawNums = (numsMatch[1].match(/\d{2}/g) || [])
+      .slice(0, 7)
+      .map((x) => parseInt(x, 10));
+
+    if (rawNums.length === 7 && rawNums.every((n) => n >= 1 && n <= 49)) {
       items.push({
-        issue: m[1],
-        drawDate: m[2],
-        numbers: nums.slice(0, 6).map(pad),
-        special: pad(nums[6]),
+        issue: issueMatch[1],
+        drawDate: dateMatch[1],
+        numbers: rawNums.slice(0, 6).map(pad),
+        special: pad(rawNums[6]),
       });
     }
   }
@@ -98,7 +104,7 @@ async function syncHk() {
     ? JSON.parse(fs.readFileSync(HK_FILE, "utf8"))
     : {};
   const scraped = [];
-  for (const page of [1, 2]) {
+  for (const page of) {
     try {
       const url = page === 1 ? HK_LIST_URL : `${HK_LIST_URL}?indexpage=${page}`;
       scraped.push(...parseHkDrawList(await fetchHtml(url, HK_LATEST_URL)));
@@ -126,6 +132,7 @@ async function syncMacau() {
   let scraped = [];
   try {
     scraped = parseMacauPost(await fetchHtml(MO_LIST_URL, MO_LIST_URL));
+    console.log("澳门页面解析到:", scraped.length, "期");
   } catch (err) {
     console.warn("澳门历史页抓取跳过:", err.message);
   }
